@@ -1,0 +1,170 @@
+-- 1.Job Role-larda işçilərə görə ən çox 3 Job Role növünü təyin etmək. Job Role və Employee Count çıxmalı
+SELECT JobRole,
+       count(EmployeeID) as isci_sayi
+from Employee06
+group by JobRole 
+order by isci_sayi desc  fetch first 3 rows only
+
+----------------------------------------------------------------------------------------------------------------
+
+--2.Şirkətdə ən uzun müddətli çalışan top 10 işçinin ad soyadı və bu gündən etibarən neçə ildir burada çalışdığını tapmaq
+
+select FirstName,
+       LastName,
+       HireDate,
+       TRUNC(MONTHS_BETWEEN(SYSDATE, HireDate) / 12) as isleme_ili
+from Employee06
+order by isleme_ili desc fetch first 10 rows only
+
+-----------------------------------------------------------------------------------------------------------------------
+ --3.Bütün işçilərin adının sonuna soyadındakı simvolların sayı qədər “*”- simvolunu əlavə etmək və DistanceFromHome sütunundakı məlumatın sonuna KM əlavə edərək ekrana çıxartmaq
+
+select FirstName,
+       RPAD(FirstName,length(FirstName)+length(LastName),'*') as yeni_ad,
+       DISTANCE_FROM_HOME || ' KM' 
+from Employee06
+
+-----------------------------------------------------------------------------------------------------------------------
+
+--4.Ən yüksək və ən az maaş alan işçilərin təhsil səviyələrini çıxaran sorğu yazın.
+ select FirstName,
+        LastName,
+        Education
+from Employee06 
+where Salary=(select Max(Salary) from Employee06)
+union all 
+select FirstName,
+        LastName,
+        Education
+from Employee06
+where Salary=(Select Min(Salary) from Employee06)
+
+
+--------------------------------------------------------------------------------------------------
+
+--5.Təhsil səviyəsi artan sıra ilə olmaqla hər işçinin bir əvvəlki işçi ilə maaş fərqini tapın.
+    
+select FirstName,
+       LastName,
+       Salary,
+       Salary-LAG(Salary,1) over(order by Education,EmployeeID ) as maas_ferqi
+from Employee06
+order by Education  
+
+
+-------------------------------------------------------------------------------------------------------
+
+--6. Əməkdaşların evdən iş yerinə ən uzaq məsafəni qət edənlərini tapın və onlarla bağlı məlumatları göstərin.
+
+select FirstName,
+       LastName,
+       Gender,
+       Department,
+       JobRole,
+       DistanceFromHome
+from Employee06
+where   DistanceFromHome =(select MAX(DistanceFromHome) from Employee)
+
+
+-----------------------------------------------------------------------------------------------------
+--7. Orta yaş və orta maaşdan yuxarı olan əməkdaşları tapın.
+
+select FirstName,
+       LastName,
+       Salary
+from Employee06
+where Age>(select avg(Age) from Employee06) and Salary >(select avg(Salary) from Employee06)
+
+--------------------------------------------------------------------------------------------------------
+8. Təhsil Səviyyəsinə və Təhsil Sahəsinə Görə Cinsiyyətin Paylanması
+
+select Gender,
+       Education,
+       EducationField,
+       count(employee_id) as isci_sayi
+from Employee06
+group by Gender,Education,EducationField
+
+
+-----------------------------------------------------------------------------------------------------------
+
+ --9. Hər təhsil səviyyəsi üçün əməkdaşların illik maaş artımını və şirkətdəki ortalama iş müddətini tapın.
+
+SELECT Education,
+       ROUND(AVG(YearsAtCompany), 2) AS orta_isleme_muddeti
+FROM Employee06
+GROUP BY Education
+ORDER BY Education----------------------------------------------------------------------------------------------------------------
+
+--10. Hər bir departamentdə əməkdaşların şirkətdən çıxma nisbətini tapın (ATTRITION "Yes" olan əməkdaşlar).
+
+
+SELECT Department,
+       COUNT(EmployeeID) AS umumi_isci_sayi,
+       SUM(CASE
+               WHEN Attrition = 'Yes' THEN 1
+               ELSE 0
+           END) AS ayrilan_isci_sayi,
+       ROUND(
+           SUM(CASE
+                   WHEN Attrition = 'Yes' THEN 1
+                   ELSE 0
+               END) * 100.0 / COUNT(EmployeeID), 2
+       ) AS cixma_faizi
+FROM Employee06
+GROUP BY Department
+ORDER BY cixma_faizi desc
+
+------------------------------------------------------------------------------------------------------------------
+
+--11. Hər təhsil səviyyəsi üçün orta maaşı ötən əməkdaşların siyahısını əldə edin.
+
+SELECT FirstName,
+       LastName,
+       Education,
+       Salary
+FROM Employee06 e
+WHERE Salary > (
+    SELECT AVG(Salary)
+    FROM Employee06
+    WHERE Education = e.Education
+)
+ORDER BY Education
+
+
+--------------------------------------------------------------------------------------------------------------------------
+
+--12. 3 ildən az təcrübəsi olan, amma şirkətdə orta maaşdan çox qazanan əməkdaşları göstərin.
+
+select FirstName,
+       LastName,
+       YearsAtCompany,
+       Salary
+from Employee06
+where YearsAtCompany< 3 and  Salary>(select avg(Salary) from Employee)
+order by Salary desc 
+
+
+------------------------------------------------------------------------------------------------------------------------------
+
+--13. Hər bir təhsil səviyyəsi və iş roluna görə əməkhaqqına görə ən yüksək 5 əməkdaşı seçin.
+select  FirstName,
+        LastName,
+        JobRole,
+        Salary,
+        Education
+from (select FirstName,
+           LastName,
+           JobRole,
+           Education,
+           Salary,
+           row_number() over (
+               partition by Education, JobRole
+               order by  Salary desc
+           ) as rn
+    from Employee06
+)
+where rn <= 5
+order by Education, JobRole, Salary desc
+
+
